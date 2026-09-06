@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Flowers for you, darling</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- PIN GATE -->
+  <div id="pin-gate" class="pin-gate">
+    <div class="pin-card">
+      <div class="pin-sprig">🌿</div>
+      <h1 class="pin-title">Flowers for you, darling</h1>
+      <p class="pin-sub">a little garden, just for you</p>
+      <div class="pin-input-row">
+        <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" id="pin-input" class="pin-input" placeholder="• • • •" autocomplete="off">
+      </div>
+      <button id="pin-submit" class="pin-submit">Open the gate</button>
+      <p id="pin-error" class="pin-error"></p>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="app" class="app hidden">
+
+    <header class="header">
+      <p class="header-eyebrow" id="today-date"></p>
+      <h1 class="header-title">Flowers for you, darling</h1>
+      <p class="header-sub" id="header-sub"></p>
+    </header>
+
+    <!-- PICKING ZONE -->
+    <section id="pick-zone" class="pick-zone">
+      <button id="pick-button" class="pick-button" aria-label="Pick today's flower">
+        <span class="bud" id="bud-icon">🌱</span>
+      </button>
+      <p class="pick-caption" id="pick-caption">tap the little sprout to pick today's flower</p>
+    </section>
+
+    <!-- REVEAL OVERLAY -->
+    <div id="reveal-overlay" class="reveal-overlay hidden">
+      <div class="reveal-card">
+        <img id="reveal-image" class="reveal-image" src="" alt="">
+        <h2 id="reveal-name" class="reveal-name"></h2>
+        <p id="reveal-meaning" class="reveal-meaning"></p>
+        <button id="reveal-close" class="reveal-close">place it in the garden</button>
+      </div>
+    </div>
+
+    <!-- GARDEN PATH -->
+    <section class="garden-section">
+      <p class="garden-label" id="garden-label"></p>
+      <div id="garden-container" class="garden-container">
+        <svg id="garden-path-svg" class="garden-path-svg" preserveAspectRatio="none"></svg>
+        <div id="garden-nodes" class="garden-nodes"></div>
+      </div>
+      <p class="garden-end-note" id="garden-end-note"></p>
+    </section>
+
+  </div>
+
+  <!-- DETAIL MODAL -->
+  <div id="detail-modal" class="detail-modal hidden">
+    <div class="detail-card">
+      <button id="detail-close" class="detail-close" aria-label="Close">✕</button>
+      <img id="detail-image" class="detail-image" src="" alt="">
+      <h2 id="detail-name" class="detail-name"></h2>
+      <p id="detail-date" class="detail-date"></p>
+      <p id="detail-meaning" class="detail-meaning"></p>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
