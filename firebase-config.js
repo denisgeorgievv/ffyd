@@ -1,5 +1,6 @@
 // Garden sync (Firebase). Set "config" to null to turn sync off.
 window.FFYD_FIREBASE = {
+  epoch: "fresh-1",
   gardenId: "nikol-f46a3bccf3e03b3a9200d787",
   config: {
     apiKey: "AIzaSyDiFRggS-c4XlOhKRGDKwCXrhLk8E5PF8w",

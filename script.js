@@ -25,6 +25,14 @@
     });
     return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
   }
+  // "fresh start": when the epoch in firebase-config.js changes, every device forgets old test picks
+  (function () {
+    var cfg = window.FFYD_FIREBASE || {};
+    if (cfg.epoch && load("ffyd_epoch", null) !== cfg.epoch) {
+      try { ["ffyd_history", "ffyd_favs", "ffyd_favs_at", "ffyd_deck"].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+      save("ffyd_epoch", cfg.epoch);
+    }
+  })();
   var S = {
     history: cleanHistory(load(KEY_HIST, [])),
     favs: (load(KEY_FAVS, []) || []).filter(function (id) { return byId[id]; }),
