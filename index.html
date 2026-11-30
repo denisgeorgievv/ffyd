@@ -1,81 +1,167 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Flowers for you, darling</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#f3ead6">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preload" href="assets/fonts/fraunces-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/caveat-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="locked">
 
-  <!-- PIN GATE -->
-  <div id="pin-gate" class="pin-gate">
-    <div class="pin-card">
-      <div class="pin-sprig">🌿</div>
-      <h1 class="pin-title">Flowers for you, darling</h1>
-      <p class="pin-sub">a little garden, just for you</p>
-      <div class="pin-input-row">
-        <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" id="pin-input" class="pin-input" placeholder="• • • •" autocomplete="off">
-      </div>
-      <button id="pin-submit" class="pin-submit">Open the gate</button>
-      <p id="pin-error" class="pin-error"></p>
+<!-- shared SVG filters (watercolor look) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="wc" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="3" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="18" result="d"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="9" result="m"/>
+      <feColorMatrix in="m" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.1 0.3" result="ma"/>
+      <feComposite in="d" in2="ma" operator="in" result="mot"/>
+      <feGaussianBlur in="mot" stdDeviation="0.6"/>
+    </filter>
+    <filter id="wcpath" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="3" seed="2" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="9" result="d"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="5" result="m"/>
+      <feColorMatrix in="m" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.4 -0.1" result="ma"/>
+      <feComposite in="d" in2="ma" operator="in"/>
+    </filter>
+    <filter id="soft"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+</svg>
+
+<!-- ============ GATE ============ -->
+<main id="gate" class="gate" aria-label="Garden gate">
+  <div class="gate-sky"></div>
+  <div class="gate-card">
+    <svg class="gate-icon" viewBox="0 0 120 90" aria-hidden="true">
+      <g fill="none" stroke="#6a4a2b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 84V40M106 84V40M14 40q46-44 92 0"/>
+        <path d="M30 84V50M46 84V38M60 84V34M74 84V38M90 84V50"/>
+      </g>
+      <g class="gate-bloom">
+        <circle cx="60" cy="14" r="5" fill="#e58ca8"/><circle cx="48" cy="18" r="3.6" fill="#f2c440"/><circle cx="72" cy="18" r="3.6" fill="#9b7bc6"/>
+        <path d="M54 18q6 8 12 0" fill="none" stroke="#6f9a58" stroke-width="3" stroke-linecap="round"/>
+      </g>
+    </svg>
+    <h1 class="gate-title">A garden for Nikol</h1>
+    <p class="gate-sub">Whisper the secret numbers to open the gate</p>
+    <div class="dots" id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="pad" id="pad" role="group" aria-label="Number pad">
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+      <span></span><button type="button" data-k="0">0</button><button type="button" data-k="back" aria-label="Delete">&#8592;</button>
     </div>
+    <p class="gate-hint" id="gateHint" aria-live="polite">&nbsp;</p>
   </div>
+</main>
 
-  <!-- MAIN APP -->
-  <div id="app" class="app hidden">
+<!-- ============ GARDEN ============ -->
+<div id="app" class="app" hidden>
 
-    <header class="header">
-      <p class="header-eyebrow" id="today-date"></p>
-      <h1 class="header-title">Flowers for you, darling</h1>
-      <p class="header-sub" id="header-sub"></p>
-    </header>
+  <header class="hero" id="hero">
+    <svg class="hero-art" viewBox="0 0 800 620" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="var(--sky1)"/><stop offset="0.7" stop-color="var(--sky2)"/><stop offset="1" stop-color="var(--sky3)"/>
+        </linearGradient>
+        <radialGradient id="sung"><stop offset="0" stop-color="var(--sun)" stop-opacity="1"/><stop offset="0.45" stop-color="var(--sun)" stop-opacity=".55"/><stop offset="1" stop-color="var(--sun)" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="800" height="620" fill="url(#skyg)"/>
+      <g class="stars"></g>
+      <g id="sunG" class="sun-g">
+        <circle cx="0" cy="0" r="120" fill="url(#sung)" filter="url(#soft)"/>
+        <circle cx="0" cy="0" r="34" fill="var(--sun)" opacity=".85" filter="url(#wc)"/>
+      </g>
+      <g class="cloud c1" filter="url(#wc)"><ellipse cx="170" cy="120" rx="90" ry="24" fill="#fff" opacity=".7"/><ellipse cx="220" cy="106" rx="56" ry="22" fill="#fff" opacity=".7"/></g>
+      <g class="cloud c2" filter="url(#wc)"><ellipse cx="560" cy="170" rx="100" ry="22" fill="#fff" opacity=".55"/><ellipse cx="520" cy="158" rx="50" ry="20" fill="#fff" opacity=".55"/></g>
+      <path filter="url(#wc)" fill="var(--hill3)" d="M-40 430C80 360 200 370 330 410S560 400 700 350 840 380 860 400V640H-40Z"/>
+      <path filter="url(#wc)" fill="var(--hill2)" d="M-40 480C100 420 250 430 380 470S620 460 860 430V640H-40Z"/>
+      <path filter="url(#wc)" fill="var(--hill1)" d="M-40 540C140 500 280 510 420 540S660 530 860 500V640H-40Z"/>
+      <g class="hero-trees" filter="url(#wc)" opacity=".9">
+        <path fill="var(--tree)" d="M96 438c-22 0-34-18-26-36 4-14 20-22 34-16 16-2 30 12 24 28-4 14-18 24-32 24Z"/>
+        <rect x="93" y="436" width="7" height="26" fill="#7b5a3a"/>
+        <path fill="var(--tree)" d="M700 410c-18 0-28-16-22-30 4-12 18-18 30-14 14-2 24 10 20 24-4 12-16 20-28 20Z"/>
+        <rect x="697" y="408" width="6" height="22" fill="#7b5a3a"/>
+      </g>
+    </svg>
+    <div class="hero-fade"></div>
 
-    <!-- PICKING ZONE -->
-    <section id="pick-zone" class="pick-zone">
-      <button id="pick-button" class="pick-button" aria-label="Pick today's flower">
-        <span class="bud" id="bud-icon">🌱</span>
+    <div class="butterflies" aria-hidden="true">
+      <svg class="bf b1" viewBox="0 0 40 30"><g class="wing"><path d="M20 15C14 2 2 4 5 14c2 6 10 5 15 1Z" fill="#e58ca8"/><path d="M20 15C26 2 38 4 35 14c-2 6-10 5-15 1Z" fill="#e58ca8"/></g><path d="M20 8v14" stroke="#5a4030" stroke-width="2" stroke-linecap="round"/></svg>
+      <svg class="bf b2" viewBox="0 0 40 30"><g class="wing"><path d="M20 15C14 2 2 4 5 14c2 6 10 5 15 1Z" fill="#f2c440"/><path d="M20 15C26 2 38 4 35 14c-2 6-10 5-15 1Z" fill="#f2c440"/></g><path d="M20 8v14" stroke="#5a4030" stroke-width="2" stroke-linecap="round"/></svg>
+      <svg class="bf b3" viewBox="0 0 40 30"><g class="wing"><path d="M20 15C14 2 2 4 5 14c2 6 10 5 15 1Z" fill="#9b7bc6"/><path d="M20 15C26 2 38 4 35 14c-2 6-10 5-15 1Z" fill="#9b7bc6"/></g><path d="M20 8v14" stroke="#5a4030" stroke-width="2" stroke-linecap="round"/></svg>
+    </div>
+
+    <div class="hero-text">
+      <p class="hello" id="hello">Good morning, Nikol</p>
+      <p class="hello-sub" id="helloSub">Your flower is waiting for you</p>
+    </div>
+
+    <div class="sprout-wrap">
+      <button id="sprout" class="sprout" type="button" aria-label="Pick today's flower">
+        <svg viewBox="0 0 200 190" aria-hidden="true">
+          <g filter="url(#wc)">
+            <ellipse cx="100" cy="168" rx="86" ry="22" fill="var(--hill1)"/>
+            <path d="M24 170c4-34 38-52 76-52s72 18 76 52Z" fill="#8b6a48"/>
+            <path d="M44 166c8-22 30-34 56-34s48 12 56 34Z" fill="#a58259" opacity=".8"/>
+          </g>
+          <g class="plant">
+            <g class="stem-g">
+              <path class="stem" d="M100 126C100 108 98 92 100 72" fill="none" stroke="#5e8f4a" stroke-width="5" stroke-linecap="round"/>
+              <g class="leaf l1"><path d="M99 104C80 98 66 84 62 70c18-2 34 8 37 34Z" fill="#7fb064"/></g>
+              <g class="leaf l2"><path d="M101 94c18-6 32-20 36-34-18-2-34 8-36 34Z" fill="#6ea257"/></g>
+              <g class="bud"><ellipse cx="100" cy="66" rx="8" ry="12" fill="#e58ca8"/><path d="M92 70q8 12 16 0" fill="#6f9a58"/></g>
+            </g>
+          </g>
+        </svg>
+        <span class="sprout-label" id="sproutLabel">Tap me</span>
       </button>
-      <p class="pick-caption" id="pick-caption">tap the little sprout to pick today's flower</p>
-    </section>
-
-    <!-- REVEAL OVERLAY -->
-    <div id="reveal-overlay" class="reveal-overlay hidden">
-      <div class="reveal-card">
-        <img id="reveal-image" class="reveal-image" src="" alt="">
-        <h2 id="reveal-name" class="reveal-name"></h2>
-        <p id="reveal-meaning" class="reveal-meaning"></p>
-        <button id="reveal-close" class="reveal-close">place it in the garden</button>
-      </div>
     </div>
+  </header>
 
-    <!-- GARDEN PATH -->
-    <section class="garden-section">
-      <p class="garden-label" id="garden-label"></p>
-      <div id="garden-container" class="garden-container">
-        <svg id="garden-path-svg" class="garden-path-svg" preserveAspectRatio="none"></svg>
-        <div id="garden-nodes" class="garden-nodes"></div>
-      </div>
-      <p class="garden-end-note" id="garden-end-note"></p>
-    </section>
-
-  </div>
-
-  <!-- DETAIL MODAL -->
-  <div id="detail-modal" class="detail-modal hidden">
-    <div class="detail-card">
-      <button id="detail-close" class="detail-close" aria-label="Close">✕</button>
-      <img id="detail-image" class="detail-image" src="" alt="">
-      <h2 id="detail-name" class="detail-name"></h2>
-      <p id="detail-date" class="detail-date"></p>
-      <p id="detail-meaning" class="detail-meaning"></p>
+  <section class="garden" id="garden" aria-label="Your garden path">
+    <div class="garden-head">
+      <h2 class="garden-title">Your garden path</h2>
+      <p class="garden-count" id="gardenCount"></p>
     </div>
-  </div>
+    <div class="path-box" id="pathBox">
+      <svg class="path-svg" id="pathSvg" aria-hidden="true"></svg>
+      <div class="tomorrow" id="tomorrow">
+        <svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 52C30 40 30 34 30 26" stroke="#5e8f4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M29 38C20 36 14 30 12 22c10 0 16 5 17 16Z" fill="#8cbc70"/><path d="M31 32c8-2 14-8 16-16-9 0-15 5-16 16Z" fill="#79ab5f"/></svg>
+        <span>Tomorrow, a new one</span>
+      </div>
+      <div class="entries" id="entries"></div>
+      <div class="start" id="startSign"><span>Day one starts here</span></div>
+    </div>
+    <p class="foot">Made with love, for you.</p>
+  </section>
+</div>
 
-  <script src="data.js"></script>
-  <script src="script.js"></script>
+<!-- ============ WOODEN SIGN (detail) ============ -->
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-back" id="sheetBack"></div>
+  <article class="sign" id="sign" role="dialog" aria-modal="true" aria-labelledby="signName">
+    <div class="sign-rope" aria-hidden="true"></div>
+    <p class="sign-kicker" id="signKicker">A flower for you</p>
+    <div class="sign-paper">
+      <img id="signImg" alt="">
+    </div>
+    <h3 class="sign-name" id="signName"></h3>
+    <p class="sign-meaning" id="signMeaning"></p>
+    <p class="sign-date" id="signDate"></p>
+    <button class="sign-close" id="signClose" type="button">Back to the garden</button>
+  </article>
+</div>
+
+<div id="burst" class="burst" aria-hidden="true"></div>
+
+<script src="data.js"></script>
+<script src="script.js"></script>
 </body>
 </html>
