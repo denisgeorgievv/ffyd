@@ -12,7 +12,7 @@
   --ink-soft:#7b6853;
   --wood1:#b98a5a;--wood2:#9c6f43;--wood3:#7d5632;
   --serif:"Fraunces",Georgia,serif;
-  --hand:"Caveat","Segoe Print",cursive;
+  --hand:"Caveat","Bradley Hand","Segoe Print",sans-serif;
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   /* default (day) palette, JS overrides by time of day */
   --sky1:#bfe0ee;--sky2:#e3f0e6;--sky3:#f3ead6;--sun:#fbe28a;
@@ -59,6 +59,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .cloud.c2{animation-duration:80s;animation-direction:alternate-reverse}
 .stars{opacity:0;transition:opacity 1s}
 .is-night .stars{opacity:1}
+.is-night .hello{color:#fff8e8;text-shadow:0 2px 10px rgba(20,20,50,.45)}
+.is-night .hello-sub{color:#efe7f6;text-shadow:0 1px 6px rgba(20,20,50,.5)}
 .sprout-wrap{position:absolute;left:0;right:0;bottom:12%;display:flex;justify-content:center}
 .sprout{position:relative;width:min(250px,62vw);display:block;transition:transform .2s}
 .sprout:active{transform:scale(.97)}
@@ -100,7 +102,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .entry.in{opacity:1;transform:none}
 .entry .pic{position:relative;display:block;mix-blend-mode:multiply;transform-origin:50% 96%;animation:sway 6s ease-in-out infinite;animation-delay:var(--d,0s);transition:transform .25s}
 .entry:hover .pic{transform:scale(1.03)}
-.entry img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
+.entry img{display:block;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
 .plate{position:relative;margin-top:-6px;min-width:112px;max-width:100%;padding:5px 12px 6px;border-radius:7px;color:#fff6e2;line-height:1.05;
   background:linear-gradient(#c19462,#a47547 60%,#8f6339),var(--wood2);box-shadow:0 3px 0 rgba(80,50,25,.35),0 6px 10px rgba(80,50,25,.18);
   text-shadow:0 1px 0 rgba(60,35,15,.5)}
