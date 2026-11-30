@@ -101,6 +101,7 @@
     <div class="hero-text">
       <p class="hello" id="hello">Good morning, Nikol</p>
       <p class="hello-sub" id="helloSub">Your flower is waiting for you</p>
+      <p class="streak" id="streak" hidden></p>
     </div>
 
     <div class="sprout-wrap">
@@ -130,6 +131,10 @@
       <h2 class="garden-title">Your garden path</h2>
       <p class="garden-count" id="gardenCount"></p>
     </div>
+    <div class="favs" id="favs" hidden>
+      <h3 class="favs-title">Your favourites</h3>
+      <div class="favs-row" id="favsRow"></div>
+    </div>
     <div class="path-box" id="pathBox">
       <svg class="path-svg" id="pathSvg" aria-hidden="true"></svg>
       <div class="tomorrow" id="tomorrow">
@@ -148,6 +153,9 @@
   <div class="sheet-back" id="sheetBack"></div>
   <article class="sign" id="sign" role="dialog" aria-modal="true" aria-labelledby="signName">
     <div class="sign-rope" aria-hidden="true"></div>
+    <button class="heart" id="heart" type="button" aria-pressed="false" aria-label="Add to favourites">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2.2 0 3.7 1.2 4.3 2.6h2c.6-1.4 2.1-2.6 4.3-2.6 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21Z"/></svg>
+    </button>
     <p class="sign-kicker" id="signKicker">A flower for you</p>
     <div class="sign-paper">
       <img id="signImg" alt="">
@@ -162,6 +170,7 @@
 <div id="burst" class="burst" aria-hidden="true"></div>
 
 <script src="data.js"></script>
+<script src="firebase-config.js"></script>
 <script src="script.js"></script>
 </body>
 </html>

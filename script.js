@@ -3,8 +3,11 @@
 
   var PIN_CODE = "2404";
   var NAME = "Nikol";
-  var KEY_UNLOCK = "ffyd_unlocked", KEY_HIST = "ffyd_history", KEY_DECK = "ffyd_deck";
+  var KEY_UNLOCK = "ffyd_unlocked", KEY_HIST = "ffyd_history", KEY_FAVS = "ffyd_favs", KEY_FAVS_AT = "ffyd_favs_at";
   var GROUP_COLORS = { red: "#C9473F", pink: "#E58CA8", white: "#F6F0E4", purple: "#9B7BC6", blue: "#6F8FD6", yellow: "#F2C440", orange: "#F08A4B" };
+  var STREAK_MILESTONES = [3, 7, 14, 21, 30, 45, 60, 100, 150, 200, 365];
+  var COUNT_MILESTONES = [10, 25, 45, 50, 100, 200, 365];
+  var HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2.2 0 3.7 1.2 4.3 2.6h2c.6-1.4 2.1-2.6 4.3-2.6 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21Z"/></svg>';
 
   var $ = function (id) { return document.getElementById(id); };
   var byId = {};
@@ -14,74 +17,70 @@
   function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
+  /* ---------- state ---------- */
+  function cleanHistory(h) {
+    var seen = {}, out = [];
+    (Array.isArray(h) ? h : []).forEach(function (r) {
+      if (r && byId[r.id] && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && !seen[r.date]) { seen[r.date] = 1; out.push({ id: r.id, date: r.date }); }
+    });
+    return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  }
+  var S = {
+    history: cleanHistory(load(KEY_HIST, [])),
+    favs: (load(KEY_FAVS, []) || []).filter(function (id) { return byId[id]; }),
+    favsAt: load(KEY_FAVS_AT, 0) || 0
+  };
+  function persist() { save(KEY_HIST, S.history); save(KEY_FAVS, S.favs); save(KEY_FAVS_AT, S.favsAt); }
+
   /* ---------- dates ---------- */
-  function todayKey() {
-    var d = new Date();
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  }
-  function niceDate(key) {
-    var p = key.split("-");
-    var d = new Date(+p[0], +p[1] - 1, +p[2]);
-    return d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  }
-  function shortDate(key) {
-    var p = key.split("-");
-    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  function keyOf(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function todayKey() { return keyOf(new Date()); }
+  function parseKey(key) { var p = key.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function dayNum(key) { var p = key.split("-"); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 864e5); }
+  function niceDate(key) { return parseKey(key).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); }
+  function shortDate(key) { return parseKey(key).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); }
+
+  /* ---------- streak (gentle: resets quietly, best is kept) ---------- */
+  function streaks() {
+    var days = S.history.map(function (h) { return dayNum(h.date); });
+    var best = 0, run = 0, prev = null;
+    days.forEach(function (d) { run = prev !== null && d === prev + 1 ? run + 1 : 1; prev = d; if (run > best) best = run; });
+    var today = dayNum(todayKey());
+    var current = prev !== null && (prev === today || prev === today - 1) ? run : 0;
+    return { current: current, best: best, pickedToday: prev === today };
   }
 
-  /* ---------- smart deck ---------- */
-  function shuffle(a) {
-    a = a.slice();
-    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
-    return a;
-  }
-  function syncDeck(deck, hist) {
-    deck = (deck || []).filter(function (id) { return byId[id]; });
-    // brand-new flowers that were never seen and are not in the deck yet slip in at random spots
-    var seen = {}; hist.forEach(function (h) { seen[h.id] = 1; });
-    var inDeck = {}; deck.forEach(function (id) { inDeck[id] = 1; });
-    FLOWERS.forEach(function (f) {
-      if (!inDeck[f.id] && !seen[f.id]) deck.splice(Math.floor(Math.random() * (deck.length + 1)), 0, f.id);
+  /* ---------- smart deck, derived from history (so it syncs for free) ---------- */
+  function remainingIds() {
+    var set = {}, n = 0;
+    S.history.forEach(function (h) {
+      if (!set[h.id]) { set[h.id] = 1; n++; if (n >= FLOWERS.length) { set = {}; n = 0; } }
     });
-    return deck;
-  }
-  function refill(hist) {
-    return shuffle(FLOWERS.map(function (f) { return f.id; }));
+    return FLOWERS.filter(function (f) { return !set[f.id]; }).map(function (f) { return f.id; });
   }
   function drawFlower() {
-    var hist = load(KEY_HIST, []);
-    var deck = syncDeck(load(KEY_DECK, null), hist);
-    if (!deck.length) deck = refill(hist);
-
+    var hist = S.history;
+    var deck = remainingIds();
     var recent = hist.slice(-10).map(function (h) { return h.id; });
     var last = hist.length ? byId[hist[hist.length - 1].id] : null;
-    var last2 = hist.slice(-2).map(function (h) { return byId[h.id]; }).filter(Boolean);
-    var lastGroups = last2.map(function (f) { return f.group; });
-    var lastKinds = last2.map(function (f) { return f.kind; });
+    var lastGroups = hist.slice(-2).map(function (h) { return byId[h.id].group; });
 
-    function pick(filters) {
-      for (var i = 0; i < filters.length; i++) {
-        var c = deck.filter(function (id) { return filters[i](byId[id]); });
-        if (c.length) return c[Math.floor(Math.random() * c.length)];
-      }
-      return deck[0];
-    }
     var notRecent = function (f) { return recent.indexOf(f.id) < 0; };
     var diffGroup2 = function (f) { return lastGroups.indexOf(f.group) < 0; };
     var diffGroup1 = function (f) { return !last || f.group !== last.group; };
     var diffKind1 = function (f) { return !last || f.kind !== last.kind; };
-    var id = pick([
+    var ladder = [
       function (f) { return notRecent(f) && diffGroup2(f) && diffKind1(f); },
       function (f) { return notRecent(f) && diffGroup1(f) && diffKind1(f); },
       function (f) { return notRecent(f) && diffGroup1(f); },
       function (f) { return notRecent(f) && diffKind1(f); },
-      notRecent,
-      diffGroup1,
-      function () { return true; }
-    ]);
-    deck.splice(deck.indexOf(id), 1);
-    save(KEY_DECK, deck);
-    return id;
+      notRecent, diffGroup1, function () { return true; }
+    ];
+    for (var i = 0; i < ladder.length; i++) {
+      var c = deck.filter(function (id) { return ladder[i](byId[id]); });
+      if (c.length) return c[Math.floor(Math.random() * c.length)];
+    }
+    return deck[0];
   }
 
   /* ---------- time-of-day palette ---------- */
@@ -99,14 +98,13 @@
     $("sunG").setAttribute("transform", "translate(" + p.sunX + "," + p.sunY + ")");
     document.body.classList.toggle("is-night", name === "night");
     if (name === "night") {
-      var s = "", i, x, y;
+      var s = "", i;
       for (i = 0; i < 42; i++) {
-        x = (i * 173 + 37) % 800; y = (i * 97 + 11) % 300;
-        s += '<circle cx="' + x + '" cy="' + y + '" r="' + (1 + (i % 3) * 0.6) + '" fill="#fffbe8" opacity="' + (0.5 + (i % 4) * 0.12) + '"/>';
+        s += '<circle cx="' + ((i * 173 + 37) % 800) + '" cy="' + ((i * 97 + 11) % 300) + '" r="' + (1 + (i % 3) * 0.6) + '" fill="#fffbe8" opacity="' + (0.5 + (i % 4) * 0.12) + '"/>';
       }
       document.querySelector(".stars").innerHTML = s;
     }
-    var greet = name === "night" ? "Good evening" : name === "gold" ? "Good evening" : name === "dawn" ? "Good morning" : (h < 12 ? "Good morning" : "Good afternoon");
+    var greet = name === "night" || name === "gold" ? "Good evening" : (h < 12 ? "Good morning" : "Good afternoon");
     $("hello").textContent = greet + ", " + NAME;
   }
 
@@ -151,18 +149,16 @@
     else if (e.key === "Backspace") $("pad").querySelector('[data-k="back"]').click();
   });
 
-  /* ---------- garden ---------- */
-  var gardenReady = false, newestArrive = false;
-
+  /* ---------- hero ---------- */
   function picked() {
-    var h = load(KEY_HIST, []);
+    var h = S.history;
     return h.length && h[h.length - 1].date === todayKey() ? h[h.length - 1] : null;
   }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
   function updateHero() {
-    var p = picked(), s = $("sprout");
-    var hist = load(KEY_HIST, []);
-    s.classList.remove("grow");
+    var p = picked(), s = $("sprout"), st = streaks(), n = S.history.length;
+    if (!picking) s.classList.remove("grow");
     if (p) {
       s.classList.add("sleep");
       $("sproutLabel").textContent = "See today's flower";
@@ -171,29 +167,42 @@
     } else {
       s.classList.remove("sleep");
       $("sproutLabel").textContent = "Tap me";
-      $("helloSub").textContent = hist.length ? "A new flower is waiting for you" : "Your first flower is waiting for you";
+      $("helloSub").textContent = n
+        ? (st.current >= 2 ? "Pick today's flower to keep your " + st.current + "-day streak growing" : "A new flower is waiting for you")
+        : "Your first flower is waiting for you";
       s.setAttribute("aria-label", "Pick today's flower");
     }
-    $("gardenCount").textContent = hist.length
-      ? hist.length + (hist.length === 1 ? " flower" : " flowers") + " growing here, " + (FLOWERS.length - hist.length > 0 ? "and more on the way" : "the whole garden is in bloom")
-      : "Your first flower will grow right here";
+    var badge = $("streak");
+    if (st.current >= 2) {
+      badge.hidden = false;
+      badge.innerHTML = '<span class="streak-leaf"></span>' + st.current + " days in a row" + (st.best > st.current ? '<small>best ' + st.best + '</small>' : "");
+    } else badge.hidden = true;
+
+    var bits = [];
+    if (n) bits.push(plural(n, "flower", "flowers") + " growing here");
+    if (st.current >= 2) bits.push(st.current + " days in a row");
+    if (st.best > st.current && st.best >= 2) bits.push("best streak " + st.best);
+    $("gardenCount").textContent = n ? bits.join(" · ") : "Your first flower will grow right here";
   }
 
-  function entryHTML(h, i, hist) {
-    var f = byId[h.id]; if (!f) return "";
+  /* ---------- garden ---------- */
+  function isFav(id) { return S.favs.indexOf(id) >= 0; }
+
+  function entryHTML(h, i, total) {
+    var f = byId[h.id];
     var H = Math.min(270, 190 * f.ratio), W = H / f.ratio;
-    var side = (hist.length - 1 - i) % 2 === 0 ? "L" : "R"; // by day index so sides never shift
-    return '<button type="button" class="entry ' + side + '" data-i="' + i + '" style="--d:-' + ((i * 1.7) % 6).toFixed(1) + 's" aria-label="' + f.name + '">' +
+    var side = i % 2 === 0 ? "L" : "R"; // by day index, so sides never shift
+    return '<button type="button" class="entry ' + side + (isFav(f.id) ? " fav" : "") + '" data-i="' + i + '" style="--d:-' + ((i * 1.7) % 6).toFixed(1) + 's" aria-label="' + f.name + (isFav(f.id) ? ", favourite" : "") + '">' +
       '<span class="pic" style="width:' + W.toFixed(0) + 'px;height:' + H.toFixed(0) + 'px"><img src="' + f.image + '" alt="" loading="lazy" decoding="async"></span>' +
-      '<span class="plate"><b>' + f.name + '</b><small>' + shortDate(h.date) + '</small></span></button>';
+      '<span class="plate"><b>' + f.name + '</b><small>' + shortDate(h.date) + '</small><i class="plate-heart">' + HEART + '</i></span></button>';
   }
 
   var io;
   function renderGarden(arriveLast) {
-    var hist = load(KEY_HIST, []);
-    var list = hist.slice().reverse(); // newest first
-    var box = $("entries");
-    box.innerHTML = list.map(function (h, k) { return entryHTML(h, hist.length - 1 - k, hist); }).join("");
+    var hist = S.history, box = $("entries");
+    var html = "";
+    for (var i = hist.length - 1; i >= 0; i--) html += entryHTML(hist[i], i, hist.length);
+    box.innerHTML = html;
     $("startSign").hidden = !hist.length;
     $("tomorrow").hidden = !hist.length;
     var els = box.querySelectorAll(".entry");
@@ -202,40 +211,43 @@
       es.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } });
     }, { rootMargin: "0px 0px -6% 0px" }) : null;
     Array.prototype.forEach.call(els, function (el, k) {
-      if (k === 0 && arriveLast) { el.classList.add("in", "arrive"); }
+      if (k === 0 && arriveLast) el.classList.add("in", "arrive");
       else if (io) io.observe(el); else el.classList.add("in");
+      el.addEventListener("click", function () { openSign(S.history[+el.getAttribute("data-i")], "From your garden"); });
     });
-    Array.prototype.forEach.call(els, function (el) {
-      el.addEventListener("click", function () {
-        var h = hist[+el.getAttribute("data-i")];
-        openSign(h, "From your garden");
-      });
-    });
+    renderFavs();
     drawPath();
+  }
+
+  function renderFavs() {
+    var wrap = $("favs"), row = $("favsRow");
+    var favs = S.favs.filter(function (id) { return lastPickOf(id); });
+    wrap.hidden = !favs.length;
+    row.innerHTML = favs.slice().reverse().map(function (id) {
+      var f = byId[id];
+      return '<button type="button" class="fav-card" data-id="' + id + '"><span class="fav-paper"><img src="' + f.image + '" alt="" loading="lazy"></span><b>' + f.name + '</b></button>';
+    }).join("");
+    Array.prototype.forEach.call(row.querySelectorAll(".fav-card"), function (b) {
+      b.addEventListener("click", function () { openSign(lastPickOf(b.getAttribute("data-id")), "One of your favourites"); });
+    });
+  }
+  function lastPickOf(id) {
+    for (var i = S.history.length - 1; i >= 0; i--) if (S.history[i].id === id) return S.history[i];
+    return null;
   }
 
   function drawPath() {
     var box = $("pathBox"), svg = $("pathSvg");
-    var br = box.getBoundingClientRect();
     var w = box.offsetWidth, h = box.offsetHeight;
     svg.setAttribute("viewBox", "0 0 " + w + " " + h);
-    var pts = [];
-    function center(el, fromBottom) {
-      var r = el.getBoundingClientRect();
-      return [r.left - br.left + r.width / 2, r.top - br.top + (fromBottom ? r.height : r.height * 0.5)];
-    }
     var els = $("entries").querySelectorAll(".entry .pic");
     if (!els.length) { svg.innerHTML = ""; return; }
-    // layout positions ignore the pending slide-in transform, so read offsets, not rects
-    pts.push([w / 2, 30]);
+    var pts = [[w / 2, 30]];
     Array.prototype.forEach.call(els, function (pic) {
       var e = pic.parentElement;
-      var x = e.offsetLeft + e.offsetWidth / 2;
-      var y = e.offsetTop + $("entries").offsetTop + pic.offsetTop + pic.offsetHeight + 4;
-      pts.push([x, y]);
+      pts.push([e.offsetLeft + e.offsetWidth / 2, e.offsetTop + $("entries").offsetTop + pic.offsetTop + pic.offsetHeight + 4]);
     });
-    var s = $("startSign");
-    pts.push([w / 2, s.offsetTop + 4]);
+    pts.push([w / 2, $("startSign").offsetTop + 4]);
     var d = "M" + pts[0][0] + "," + pts[0][1];
     for (var i = 0; i < pts.length - 1; i++) {
       var p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2, t = 0.2;
@@ -247,16 +259,26 @@
       '<path d="' + d + '" fill="none" stroke="#f6e7bf" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 15" opacity=".9"/>';
   }
 
+  function refreshAll() { updateHero(); renderGarden(false); }
+
   /* ---------- sign ---------- */
-  var lastFocus = null, afterClose = null;
+  var lastFocus = null, afterClose = null, signFlower = null;
+  function setHeart() {
+    var on = signFlower && isFav(signFlower);
+    $("heart").classList.toggle("on", !!on);
+    $("heart").setAttribute("aria-pressed", on ? "true" : "false");
+    $("heart").setAttribute("aria-label", on ? "Remove from favourites" : "Add to favourites");
+  }
   function openSign(h, kicker, cb) {
+    if (!h) return;
     var f = byId[h.id]; if (!f) return;
-    lastFocus = document.activeElement; afterClose = cb || null;
+    lastFocus = document.activeElement; afterClose = cb || null; signFlower = f.id;
     $("signKicker").textContent = kicker;
     $("signImg").src = f.image; $("signImg").alt = f.name + " drawing";
     $("signName").textContent = f.name;
     $("signMeaning").textContent = f.name + " " + f.meaning.charAt(0).toLowerCase() + f.meaning.slice(1);
     $("signDate").textContent = niceDate(h.date);
+    setHeart();
     var sh = $("sheet"); sh.classList.remove("closing"); sh.hidden = false;
     document.body.classList.add("locked");
     $("signClose").focus({ preventScroll: true });
@@ -274,16 +296,26 @@
   $("signClose").addEventListener("click", closeSign);
   $("sheetBack").addEventListener("click", closeSign);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSign(); });
+  $("heart").addEventListener("click", function () {
+    if (!signFlower) return;
+    var i = S.favs.indexOf(signFlower);
+    if (i >= 0) S.favs.splice(i, 1); else S.favs.push(signFlower);
+    S.favsAt = Date.now(); persist(); sync.push();
+    setHeart();
+    var b = $("heart"); b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
+    if (!picking) renderGarden(false);
+  });
 
   /* ---------- petals ---------- */
-  function burst(group) {
-    var layer = $("burst"), r = $("sprout").getBoundingClientRect();
+  function burst(group, big, from) {
+    var layer = $("burst"), r = (from || $("sprout")).getBoundingClientRect();
     var cx = r.left + r.width / 2, cy = r.top + r.height * 0.35;
     var base = GROUP_COLORS[group] || "#E58CA8";
     var cols = [base, base, "#f7d5de", "#ffffff", "#f2c440"];
-    for (var i = 0; i < 34; i++) {
+    var count = big ? 70 : 34;
+    for (var i = 0; i < count; i++) {
       var p = document.createElement("i"); p.className = "petal";
-      var a = Math.random() * Math.PI * 2, dist = 90 + Math.random() * 190;
+      var a = Math.random() * Math.PI * 2, dist = (big ? 140 : 90) + Math.random() * (big ? 260 : 190);
       p.style.cssText = "left:" + cx + "px;top:" + cy + "px;--s:" + (9 + Math.random() * 10).toFixed(0) + "px;--c:" + cols[i % cols.length] +
         ";--x:" + (Math.cos(a) * dist).toFixed(0) + "px;--y:" + (Math.sin(a) * dist * 0.8 - 40 + 120 * Math.random()).toFixed(0) + "px;--r:" + ((Math.random() * 720 - 360) | 0) + "deg;--t:" + (1.5 + Math.random() * 1.1).toFixed(2) + "s";
       layer.appendChild(p);
@@ -298,32 +330,105 @@
     var p = picked();
     if (p) { openSign(p, "Today's flower"); return; }
     picking = true;
-    var id = drawFlower();
-    var hist = load(KEY_HIST, []);
-    var rec = { id: id, date: todayKey() };
-    hist.push(rec); save(KEY_HIST, hist);
     var s = $("sprout");
     s.classList.add("grow");
-    setTimeout(function () { burst(byId[id].group); }, 950);
-    setTimeout(function () {
-      openSign(rec, "A flower for you, today", function () {
-        updateHero(); renderGarden(true);
-        picking = false;
-        setTimeout(function () { $("garden").scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
-      });
-    }, 1350);
+    // make sure we know about picks made on her other devices before choosing
+    sync.ready().then(function () {
+      var already = picked();
+      if (already) {
+        setTimeout(function () {
+          openSign(already, "Today's flower", function () { picking = false; refreshAll(); });
+        }, 900);
+        return;
+      }
+      var id = drawFlower();
+      var rec = { id: id, date: todayKey() };
+      S.history.push(rec); persist(); sync.push();
+      var st = streaks(), n = S.history.length;
+      var kicker = "A flower for you, today", big = false;
+      if (n === 1) kicker = "Your very first flower";
+      else if (COUNT_MILESTONES.indexOf(n) >= 0) { kicker = "Your " + n + "th flower!"; big = true; }
+      else if (STREAK_MILESTONES.indexOf(st.current) >= 0) { kicker = st.current + " days in a row!"; big = true; }
+      setTimeout(function () { burst(byId[id].group, big); }, 950);
+      setTimeout(function () {
+        openSign(rec, kicker, function () {
+          picking = false;
+          updateHero(); renderGarden(true);
+          setTimeout(function () { $("garden").scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
+        });
+      }, 1350);
+    });
   }
 
+  /* ---------- sync (Firebase Firestore, optional) ---------- */
+  var sync = (function () {
+    var CFG = window.FFYD_FIREBASE, ref = null, firebaseNS = null, gotFirst = false, waiters = [];
+    var enabled = !!(CFG && CFG.config && CFG.gardenId);
+    function resolveReady() { gotFirst = true; waiters.splice(0).forEach(function (f) { f(); }); }
+    function ready() {
+      if (!enabled || gotFirst) return Promise.resolve();
+      return new Promise(function (res) { waiters.push(res); setTimeout(res, 3000); });
+    }
+    function payload() {
+      return { history: S.history, favs: S.favs, favsAt: S.favsAt, updatedAt: firebaseNS.firestore.FieldValue.serverTimestamp() };
+    }
+    function push() {
+      if (!ref) return;
+      ref.set(payload()).catch(function (e) { console.warn("[ffyd] sync push failed", e); });
+    }
+    function merge(remote) {
+      var before = JSON.stringify([S.history, S.favs]);
+      var rh = cleanHistory(remote.history), byDate = {};
+      rh.forEach(function (r) { byDate[r.date] = r; });                 // remote wins for the same day
+      S.history.forEach(function (r) { if (!byDate[r.date]) byDate[r.date] = r; });
+      S.history = cleanHistory(Object.keys(byDate).map(function (k) { return byDate[k]; }));
+      if ((remote.favsAt || 0) > S.favsAt) { S.favs = (remote.favs || []).filter(function (id) { return byId[id]; }); S.favsAt = remote.favsAt; }
+      persist();
+      var changedLocal = JSON.stringify([S.history, S.favs]) !== before;
+      var remoteBehind = JSON.stringify([S.history, S.favs]) !== JSON.stringify([rh, remote.favs || []]);
+      if (remoteBehind) push();
+      return changedLocal;
+    }
+    function loadScript(src) {
+      return new Promise(function (res, rej) { var s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    }
+    function start() {
+      if (!enabled) return;
+      var v = "10.12.2", base = "https://www.gstatic.com/firebasejs/" + v + "/";
+      loadScript(base + "firebase-app-compat.js")
+        .then(function () { return loadScript(base + "firebase-firestore-compat.js"); })
+        .then(function () {
+          firebaseNS = window.firebase;
+          firebaseNS.initializeApp(CFG.config);
+          ref = firebaseNS.firestore().collection("gardens").doc(CFG.gardenId);
+          ref.onSnapshot(function (doc) {
+            if (doc.metadata && doc.metadata.hasPendingWrites) return;
+            if (!doc.exists) { push(); resolveReady(); return; }
+            var changed = merge(doc.data() || {});
+            resolveReady();
+            if (changed && !picking) refreshAll();
+          }, function (e) { console.warn("[ffyd] sync listen failed", e); resolveReady(); });
+        })
+        .catch(function (e) { console.warn("[ffyd] sync unavailable", e); resolveReady(); });
+    }
+    return { start: start, push: push, ready: ready };
+  })();
+
+  /* ---------- init ---------- */
+  var gardenReady = false;
   function initGarden() {
     if (gardenReady) return; gardenReady = true;
     applyPalette();
-    updateHero(); renderGarden(false);
+    refreshAll();
     $("sprout").addEventListener("click", onSprout);
     window.addEventListener("resize", drawPath);
     if ("ResizeObserver" in window) new ResizeObserver(drawPath).observe($("entries"));
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawPath);
+    // a new day while the page stays open: wake the sprout up again
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && !picking) { applyPalette(); updateHero(); } });
+    sync.start();
   }
 
-  /* ---------- start ---------- */
+  persist();
   if (load(KEY_UNLOCK, false)) openGate(false);
 })();
